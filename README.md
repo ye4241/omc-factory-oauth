@@ -60,6 +60,9 @@ client. Check quota in the panel's account list and refresh to get the latest st
 
 - Model access depends on your Factory plan and account permissions. A listed
   model is not a guarantee of access.
+- Model IDs use the `factory/` prefix by default. You can customize or clear it
+  via the plugin's `model_prefix` setting (clearing it may overlap with model
+  names from other providers).
 - Standard and Core have separate limits. An exhausted pool temporarily prevents
   that account from serving the corresponding models.
 - Extra Usage availability and balance come from Factory. The plugin displays

@@ -52,7 +52,7 @@ func (s *Service) prepare(r Request) (prepared, error) {
 	if c.Disabled {
 		return p, fault("request_scoped", "factory: key is disabled", 403)
 	}
-	m, e := lookup(r.Model)
+	m, e := s.lookupModel(r.Model)
 	if e != nil {
 		return p, fault("request_scoped", e.Error(), 404)
 	}

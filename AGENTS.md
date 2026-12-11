@@ -56,7 +56,7 @@ make package
 
 ### Plugin identity and presentation
 
-- Display name: `OMC Factory OAuth`. Artifact and configuration ID: `omc-factory-oauth`. Credential provider, OAuth entry and model prefix remain `factory`.
+- Display name: `OMC Factory OAuth`. Artifact and configuration ID: `omc-factory-oauth`. Credential provider and OAuth entry remain `factory`; model IDs default to the `factory/` prefix (configurable via `model_prefix`).
 - Resource paths use `/v0/resource/plugins/omc-factory-oauth/`, not the credential provider name. Use the default build/package ID; never enable two instances that register the same provider.
 - Plugin cards use the supplied sticker PNG; OAuth entry cards use the plain Factory SVG. Embed bounded image data and expose `logo.png`, `factory.svg` and the matching `omc.json`. Static resources must not access credentials or the network.
 - Card descriptions and OMC origin badges depend on real registry entries and matching installation provenance. Do not imply registry membership merely by adding metadata, artwork or a declaration.

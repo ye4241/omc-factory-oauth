@@ -15,7 +15,7 @@ const quotaTTL = time.Minute
 var pluginVersion = "0.1.67"
 
 func registration() any {
-	return map[string]any{"schema_version": pluginabi.SchemaVersion, "metadata": pluginapi.Metadata{Name: pluginName, Version: pluginVersion, Author: "ye4241", GitHubRepository: "https://github.com/ye4241/omc-factory-oauth", Logo: pluginLogo, ConfigFields: []pluginapi.ConfigField{{Name: "allowed_hosts", Type: pluginapi.ConfigFieldTypeArray, Description: "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)"}}}, "capabilities": map[string]any{"auth_provider": true, "model_provider": true, "executor": true, "executor_model_scope": "oauth", "executor_input_formats": []string{"openai"}, "executor_output_formats": []string{"openai"}, "scheduler": true, "quota_provider": true, "management_api": true}}
+	return map[string]any{"schema_version": pluginabi.SchemaVersion, "metadata": pluginapi.Metadata{Name: pluginName, Version: pluginVersion, Author: "ye4241", GitHubRepository: "https://github.com/ye4241/omc-factory-oauth", Logo: pluginLogo, ConfigFields: []pluginapi.ConfigField{{Name: "model_prefix", Type: pluginapi.ConfigFieldTypeString, Default: defaultModelPrefix, Description: "Prefix prepended to published model IDs (default: factory/; set empty string to disable)"}, {Name: "allowed_hosts", Type: pluginapi.ConfigFieldTypeArray, Description: "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)"}}}, "capabilities": map[string]any{"auth_provider": true, "model_provider": true, "executor": true, "executor_model_scope": "oauth", "executor_input_formats": []string{"openai"}, "executor_output_formats": []string{"openai"}, "scheduler": true, "quota_provider": true, "management_api": true}}
 }
 func dispatch(method string, b []byte) (any, error) { return service.dispatch(method, b) }
 func (s *Service) dispatch(method string, b []byte) (any, error) {
@@ -34,13 +34,22 @@ func (s *Service) dispatch(method string, b []byte) (any, error) {
 			return nil, e
 		}
 		var cfg struct {
-			Allow []string `yaml:"allowed_hosts"`
+			Allow       []string `yaml:"allowed_hosts"`
+			ModelPrefix *string  `yaml:"model_prefix"`
 		}
 		if len(r.ConfigYAML) > 0 && yaml.Unmarshal(r.ConfigYAML, &cfg) != nil {
 			return nil, fault("request_scoped", "factory: invalid config YAML", 400)
 		}
+		prefix := defaultModelPrefix
+		if cfg.ModelPrefix != nil {
+			prefix = *cfg.ModelPrefix
+			if err := validateModelPrefix(prefix); err != nil {
+				return nil, fault("request_scoped", err.Error(), 400)
+			}
+		}
 		s.mu.Lock()
 		s.Policy.Allow = cfg.Allow
+		s.modelPrefix = prefix
 		s.identities = map[string]Identity{}
 		s.mu.Unlock()
 		return registration(), nil
@@ -94,7 +103,7 @@ func (s *Service) dispatch(method string, b []byte) (any, error) {
 		if _, e := credential(r.StorageJSON); e != nil {
 			return nil, e
 		}
-		return models(), nil
+		return s.models(), nil
 	case pluginabi.MethodSchedulerPick:
 		var r pluginapi.SchedulerPickRequest
 		if e := decode(&r); e != nil {

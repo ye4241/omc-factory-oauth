@@ -568,7 +568,11 @@ func TestRegistrationDescriptionsUseEnglish(t *testing.T) {
 	if err := json.Unmarshal(raw(registration()), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest.Metadata.ConfigFields) != 1 || manifest.Metadata.ConfigFields[0].Description != "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)" {
+	if len(manifest.Metadata.ConfigFields) != 2 ||
+		manifest.Metadata.ConfigFields[0].Name != "model_prefix" ||
+		manifest.Metadata.ConfigFields[0].Description != "Prefix prepended to published model IDs (default: factory/; set empty string to disable)" ||
+		manifest.Metadata.ConfigFields[1].Name != "allowed_hosts" ||
+		manifest.Metadata.ConfigFields[1].Description != "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)" {
 		t.Fatalf("unexpected config descriptions: %+v", manifest.Metadata.ConfigFields)
 	}
 	routes := loginRoutes()
@@ -698,5 +702,99 @@ func TestClientVersionAndGeminiNeonSampling(t *testing.T) {
 	}
 	if pFast.M.ID != "gpt-6.2-astra-fast" {
 		t.Fatalf("expected gpt-6.2-astra-fast, got %s", pFast.M.ID)
+	}
+}
+
+func TestConfigurableModelPrefix(t *testing.T) {
+	s, _ := bridge(t, basicHandler(t, func(w http.ResponseWriter, r *http.Request) {}))
+	cred := raw(map[string]any{"type": "factory", "api_key": "fk-test"})
+	modelReq := raw(pluginapi.AuthModelRequest{AuthProvider: "factory", AuthID: "a", StorageJSON: cred})
+
+	// Registration declares model_prefix with default "factory/".
+	regRaw, err := json.Marshal(registration())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reg struct {
+		Metadata pluginapi.Metadata `json:"metadata"`
+	}
+	if err := json.Unmarshal(regRaw, &reg); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, f := range reg.Metadata.ConfigFields {
+		if f.Name == "model_prefix" {
+			found = true
+			if f.Type != pluginapi.ConfigFieldTypeString || f.Default != "factory/" {
+				t.Fatalf("unexpected model_prefix field: %+v", f)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("model_prefix config field missing from registration")
+	}
+
+	reconfigure := func(yamlText string) error {
+		_, err := s.dispatch(pluginabi.MethodPluginReconfigure, raw(map[string]any{"config_yaml": []byte(yamlText)}))
+		return err
+	}
+	firstModelID := func() string {
+		res, err := s.dispatch(pluginabi.MethodModelForAuth, modelReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.(pluginapi.ModelResponse).Models[0].ID
+	}
+
+	// Omitted model_prefix uses default "factory/".
+	if err := reconfigure("allowed_hosts: []\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got := firstModelID(); !strings.HasPrefix(got, "factory/") {
+		t.Fatalf("default prefix expected factory/, got %q", got)
+	}
+
+	// Custom prefix updates published IDs, prepare, and scheduler pick.
+	if err := reconfigure("model_prefix: \"droid/\"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got := firstModelID(); !strings.HasPrefix(got, "droid/") {
+		t.Fatalf("custom prefix expected droid/, got %q", got)
+	}
+	if p, err := s.prepare(request("droid/glm-5.3")); err != nil || p.M.ID != "glm-5.3" {
+		t.Fatalf("custom prefix prepare failed: p=%+v err=%v", p.M.ID, err)
+	}
+	if pick := s.pick(pluginapi.SchedulerPickRequest{Provider: "factory", Model: "droid/glm-5.3", Candidates: []pluginapi.SchedulerAuthCandidate{{ID: "a", Provider: "factory"}}}); pick.Reject || pick.AuthID != "a" {
+		t.Fatalf("custom prefix pick failed: %+v", pick)
+	}
+	if _, err := s.prepare(request("droid/droid/glm-5.3")); err == nil {
+		t.Fatal("double custom prefix should be rejected")
+	}
+	if _, err := s.prepare(request("factory/glm-5.3")); err == nil {
+		t.Fatal("old default prefix should be rejected when custom prefix is configured")
+	}
+
+	// Explicit empty string disables prefix and publishes bare model IDs.
+	if err := reconfigure("model_prefix: \"\"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got := firstModelID(); strings.Contains(got, "/") {
+		t.Fatalf("empty prefix expected bare model ID, got %q", got)
+	}
+	if p, err := s.prepare(request("glm-5.3")); err != nil || p.M.ID != "glm-5.3" {
+		t.Fatalf("bare model prepare failed: p=%+v err=%v", p.M.ID, err)
+	}
+	if _, err := s.prepare(request("factory/glm-5.3")); err == nil {
+		t.Fatal("prefixed model should be rejected when prefix is empty")
+	}
+
+	// Invalid prefixes are rejected without mutating the active prefix.
+	for _, bad := range []string{"bad prefix/", "bad\t/", "bad\n/", strings.Repeat("a", 65)} {
+		if err := reconfigure(fmt.Sprintf("model_prefix: %q\n", bad)); err == nil {
+			t.Fatalf("expected invalid prefix %q to fail", bad)
+		}
+	}
+	if got := firstModelID(); strings.Contains(got, "/") {
+		t.Fatalf("invalid reconfigure must not alter active prefix, got %q", got)
 	}
 }

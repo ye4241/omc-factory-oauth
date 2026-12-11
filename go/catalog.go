@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
+
+const defaultModelPrefix = "factory/"
 
 // Model wire/upstream values are explicit per-model data, never inferred from name prefixes.
 //
@@ -36,9 +39,27 @@ var catalog = func() []Model {
 	return m
 }()
 
+func validateModelPrefix(prefix string) error {
+	if len(prefix) > 64 {
+		return fmt.Errorf("factory: model_prefix exceeds 64 bytes")
+	}
+	for _, r := range prefix {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return fmt.Errorf("factory: model_prefix must not contain whitespace or control characters")
+		}
+	}
+	return nil
+}
+
 func lookup(id string) (Model, error) {
-	// Publish only namespaced IDs; accept raw IDs already normalized by CPA internally.
-	id = strings.TrimPrefix(id, "factory/")
+	return lookupWithPrefix(id, defaultModelPrefix)
+}
+
+func lookupWithPrefix(id, prefix string) (Model, error) {
+	// Strip the configured prefix once; accept raw IDs already normalized by CPA internally.
+	if prefix != "" {
+		id = strings.TrimPrefix(id, prefix)
+	}
 	for _, m := range catalog {
 		if m.ID == id {
 			return m, nil
@@ -69,10 +90,14 @@ func (m Model) Path() string {
 	}
 }
 func models() pluginapi.ModelResponse {
-	return modelsAt(time.Now())
+	return modelsWithPrefix(time.Now(), defaultModelPrefix)
 }
 
 func modelsAt(now time.Time) pluginapi.ModelResponse {
+	return modelsWithPrefix(now, defaultModelPrefix)
+}
+
+func modelsWithPrefix(now time.Time, prefix string) pluginapi.ModelResponse {
 	out := pluginapi.ModelResponse{Provider: "factory"}
 	for _, m := range catalog {
 		modalities := []string{"text"}
@@ -80,7 +105,7 @@ func modelsAt(now time.Time) pluginapi.ModelResponse {
 			modalities = append(modalities, "image")
 		}
 		displayName, description := m.priceDisplay(now)
-		out.Models = append(out.Models, pluginapi.ModelInfo{ID: "factory/" + m.ID, Name: m.ID, Object: "model", OwnedBy: "factory", DisplayName: displayName, Description: description, Type: "factory", ContextLength: m.Context, InputTokenLimit: m.Context, OutputTokenLimit: m.Output, MaxCompletionTokens: m.Output, SupportedInputModalities: modalities, SupportedOutputModalities: []string{"text"}, SupportedParameters: []string{"tools", "tool_choice", "temperature", "top_p", "max_tokens", "reasoning_effort", "stream"}})
+		out.Models = append(out.Models, pluginapi.ModelInfo{ID: prefix + m.ID, Name: m.ID, Object: "model", OwnedBy: "factory", DisplayName: displayName, Description: description, Type: "factory", ContextLength: m.Context, InputTokenLimit: m.Context, OutputTokenLimit: m.Output, MaxCompletionTokens: m.Output, SupportedInputModalities: modalities, SupportedOutputModalities: []string{"text"}, SupportedParameters: []string{"tools", "tool_choice", "temperature", "top_p", "max_tokens", "reasoning_effort", "stream"}})
 	}
 	return out
 }

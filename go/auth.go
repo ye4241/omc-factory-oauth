@@ -180,6 +180,7 @@ type Service struct {
 	Policy        HostPolicy
 	Now           func() time.Time
 	mu            sync.Mutex
+	modelPrefix   string
 	identities    map[string]Identity
 	quotas        map[string]QuotaState
 	next          uint64
@@ -195,12 +196,24 @@ type Service struct {
 }
 
 func newService(rpc RPC) *Service {
-	return &Service{RPC: rpc, Now: time.Now, loginSessions: map[string]*deviceSession{}, renewed: map[string]Credential{}, identities: map[string]Identity{}, quotas: map[string]QuotaState{}, streams: map[string]bool{}, Session: uuid.NewString(), Reserved: map[string]time.Time{}}
+	return &Service{RPC: rpc, Now: time.Now, modelPrefix: defaultModelPrefix, loginSessions: map[string]*deviceSession{}, renewed: map[string]Credential{}, identities: map[string]Identity{}, quotas: map[string]QuotaState{}, streams: map[string]bool{}, Session: uuid.NewString(), Reserved: map[string]time.Time{}}
 }
 
 var service = newService(callHost)
 
 func (s *Service) now() time.Time { return s.Now() }
+func (s *Service) currentModelPrefix() string {
+	s.mu.Lock()
+	prefix := s.modelPrefix
+	s.mu.Unlock()
+	return prefix
+}
+func (s *Service) lookupModel(id string) (Model, error) {
+	return lookupWithPrefix(id, s.currentModelPrefix())
+}
+func (s *Service) models() pluginapi.ModelResponse {
+	return modelsWithPrefix(s.now(), s.currentModelPrefix())
+}
 func (s *Service) do(callback, method, target string, h http.Header, b []byte) (pluginapi.HTTPResponse, error) {
 	raw, e := s.RPC(pluginabi.MethodHostHTTPDo, map[string]any{"host_callback_id": callback, "method": method, "url": target, "headers": h, "body": b})
 	if e != nil {

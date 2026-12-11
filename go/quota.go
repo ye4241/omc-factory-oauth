@@ -145,7 +145,7 @@ func (s *Service) pick(r pluginapi.SchedulerPickRequest) pluginapi.SchedulerPick
 	if r.Provider != "factory" {
 		return pluginapi.SchedulerPickResponse{}
 	}
-	m, e := lookup(r.Model)
+	m, e := s.lookupModel(r.Model)
 	if e != nil {
 		return pluginapi.SchedulerPickResponse{Handled: true, Reject: true, RejectCode: "unknown_model", RejectReason: "factory: unknown model"}
 	}
