@@ -15,7 +15,7 @@ const quotaTTL = time.Minute
 var pluginVersion = "0.1.67"
 
 func registration() any {
-	return map[string]any{"schema_version": pluginabi.SchemaVersion, "metadata": pluginapi.Metadata{Name: pluginName, Version: pluginVersion, Author: "omc-community", GitHubRepository: "https://github.com/omc-community/omc-factory-oauth", Logo: pluginLogo, ConfigFields: []pluginapi.ConfigField{{Name: "allowed_hosts", Type: pluginapi.ConfigFieldTypeArray, Description: "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)"}}}, "capabilities": map[string]any{"auth_provider": true, "model_provider": true, "executor": true, "executor_model_scope": "oauth", "executor_input_formats": []string{"openai"}, "executor_output_formats": []string{"openai"}, "scheduler": true, "quota_provider": true, "management_api": true}}
+	return map[string]any{"schema_version": pluginabi.SchemaVersion, "metadata": pluginapi.Metadata{Name: pluginName, Version: pluginVersion, Author: "ye4241", GitHubRepository: "https://github.com/ye4241/omc-factory-oauth", Logo: pluginLogo, ConfigFields: []pluginapi.ConfigField{{Name: "allowed_hosts", Type: pluginapi.ConfigFieldTypeArray, Description: "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)"}}}, "capabilities": map[string]any{"auth_provider": true, "model_provider": true, "executor": true, "executor_model_scope": "oauth", "executor_input_formats": []string{"openai"}, "executor_output_formats": []string{"openai"}, "scheduler": true, "quota_provider": true, "management_api": true}}
 }
 func dispatch(method string, b []byte) (any, error) { return service.dispatch(method, b) }
 func (s *Service) dispatch(method string, b []byte) (any, error) {

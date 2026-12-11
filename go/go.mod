@@ -1,4 +1,4 @@
-module github.com/omc-community/omc-factory-oauth
+module github.com/ye4241/omc-factory-oauth
 
 go 1.27
 

@@ -17,7 +17,7 @@ func TestPluginIdentityAndLogo(t *testing.T) {
 	if err := json.Unmarshal(raw(registration()), &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry.Metadata.Name != "OMC Factory OAuth" || entry.Metadata.Author != "omc-community" || entry.Metadata.Logo != pluginLogo {
+	if entry.Metadata.Name != "OMC Factory OAuth" || entry.Metadata.Author != "ye4241" || entry.Metadata.GitHubRepository != "https://github.com/ye4241/omc-factory-oauth" || entry.Metadata.Logo != pluginLogo {
 		t.Fatal("incomplete plugin display metadata")
 	}
 	encoded := bytes.TrimPrefix([]byte(pluginLogo), []byte("data:image/png;base64,"))
