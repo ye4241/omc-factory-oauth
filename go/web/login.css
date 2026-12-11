@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light;
+  --bg: #fff;
+  --surface: #f1f1f3;
+  --fg: #1c1c1e;
+  --fg-2: #505055;
+  --muted: #787880;
+  --border: #dcdce1;
+  --accent: #005d8f;
+  --accent-hover: #004a73;
+  --accent-on: #fff;
+  --success: #059669;
+  --danger: #dc2626;
+  --font-ui: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-control: 6px;
+  --radius-surface: 10px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121214;
+  --surface: #1c1c1f;
+  --fg: #f4f4f6;
+  --fg-2: #a1a1aa;
+  --muted: #71717a;
+  --border: #2c2c30;
+  --accent: #00a2fb;
+  --accent-hover: #0579bd;
+  --success: #10b981;
+  --danger: #ef4444;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px 24px;
+  color: var(--fg);
+  background: var(--bg);
+  font: 14px / 1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+.login {
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  padding: 0;
+}
+header { margin-bottom: 16px; }
+h1 { margin: 0 0 4px; font-size: 14px; line-height: 1.5; font-weight: 600; }
+p { margin: 0; }
+.muted, .hint { color: var(--muted); }
+header .muted { font-size: 12px; }
+.hint { margin-top: 6px; font-size: 12px; }
+.field { margin-bottom: 12px; }
+label { display: block; margin-bottom: 6px; color: var(--fg-2); font-size: 12px; font-weight: 500; }
+input, select, button { font: inherit; min-height: 32px; border-radius: var(--radius-control); }
+input, select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 10px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+button { cursor: pointer; padding: 5px 12px; border: 1px solid transparent; }
+.primary { background: var(--accent); color: var(--accent-on); font-weight: 500; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
+button:disabled { cursor: not-allowed; opacity: .6; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.status { margin-top: 8px; overflow-wrap: anywhere; font-size: 12px; }
+.status[data-tone="error"] { color: var(--danger); }
+.status[data-tone="success"] { color: var(--success); }
+@media (max-width: 480px) { body { padding: 16px; } }
+@media (pointer: coarse) {
+  input, select, button { min-height: 44px; }
+  input, select { font-size: 16px; }
+}

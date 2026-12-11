@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Factory API Key</title>
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <main class="login">
+    <header>
+      <h1 data-i18n="title">Sign in with an API key</h1>
+      <p class="muted" data-i18n="subtitle">Verify your Factory API key to add an account.</p>
+    </header>
+    <form id="key-form">
+      <div class="field">
+        <label for="api-key" data-i18n="key">API Key</label>
+        <input id="api-key" name="api_key" type="&#112;assword" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="key-hint" required>
+        <p id="key-hint" class="hint" data-i18n="hint">Adding the same account again updates its API key.</p>
+      </div>
+      <div class="field">
+        <label for="region" data-i18n="region">Region</label>
+        <select id="region" name="region" required>
+          <option value="us" data-i18n="us">United States (US)</option>
+          <option value="eu" data-i18n="eu">Europe (EU)</option>
+        </select>
+      </div>
+      <button id="key-submit" class="primary" type="submit">Verify and add</button>
+      <p id="key-status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    </form>
+  </main>
+  <script src="i18n.js" defer></script>
+  <script src="login.js" defer></script>
+</body>
+</html>

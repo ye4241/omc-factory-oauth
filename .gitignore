@@ -1,0 +1,15 @@
+/build/
+/dist/
+*.so
+*.dylib
+*.dll
+*.h
+*.zip
+*.sha256
+checksums.txt
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+!.env.example
