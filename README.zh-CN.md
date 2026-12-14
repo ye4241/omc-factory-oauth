@@ -71,6 +71,13 @@ Issue 或截图中。
 开发、测试和构建请看 [CONTRIBUTING.md](CONTRIBUTING.md)；Agent 操作指引见
 [AGENTS.md](AGENTS.md)。
 
+## 致谢
+
+感谢 [magpie-community/plugins](https://github.com/magpie-community/plugins/tree/main/packages/factory) 的贡献者。
+本项目在实现设备码登录、令牌刷新、模型目录和额度跟踪时，主要参考了该项目的 Factory 插件。
+
+其他参考来源和第三方许可证见 [NOTICE.md](NOTICE.md)。
+
 ## 许可证
 
 [MIT](LICENSE)

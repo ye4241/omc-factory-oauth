@@ -87,6 +87,14 @@ issues or screenshots.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development, tests and builds, and
 [AGENTS.md](AGENTS.md) for agent instructions.
 
+## Acknowledgements
+
+Thanks to the contributors of [magpie-community/plugins](https://github.com/magpie-community/plugins/tree/main/packages/factory).
+Their Factory plugin was the primary reference for device sign-in, token refresh,
+the model catalog and quota tracking.
+
+See [NOTICE.md](NOTICE.md) for other sources and third-party licenses.
+
 ## License
 
 [MIT](LICENSE)
