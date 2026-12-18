@@ -44,8 +44,8 @@ func TestSDKHostABI(t *testing.T) {
 		t.Fatalf("ParseAuth handled=%v err=%v", handled, e)
 	}
 	result := h.ModelsForAuth(context.Background(), auth)
-	if result.Err != nil || !result.Handled || len(result.Models) != 67 {
-		t.Fatalf("Models handled=%v count=%d err=%v", result.Handled, len(result.Models), result.Err)
+	if result.Err != nil || !result.Handled || len(result.Models) != len(catalog) {
+		t.Fatalf("Models handled=%v count=%d want=%d err=%v", result.Handled, len(result.Models), len(catalog), result.Err)
 	}
 	for _, m := range result.Models {
 		if m.ID[:8] != "factory/" {
