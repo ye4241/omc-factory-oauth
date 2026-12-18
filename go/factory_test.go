@@ -156,7 +156,7 @@ func TestFactoryPreambleEveryWire(t *testing.T) {
 }
 
 func TestCatalogEveryModelRoutesAndStripsPrefix(t *testing.T) {
-	if len(catalog) != 67 {
+	if len(catalog) != 69 {
 		t.Fatalf("catalog=%d", len(catalog))
 	}
 	published := models()
@@ -690,18 +690,41 @@ func TestClientVersionAndGeminiNeonSampling(t *testing.T) {
 		}
 	}
 
-	rFast := request("factory/gpt-6.2-astra")
-	rFast.Payload = raw(map[string]any{
-		"model":        "factory/gpt-6.2-astra",
-		"service_tier": "priority",
-		"messages":     []map[string]string{{"role": "user", "content": "hi"}},
-	})
-	pFast, e := s.prepare(rFast)
-	if e != nil {
-		t.Fatal(e)
+	for _, base := range []string{"gpt-6.2-astra", "gpt-6.3-astra"} {
+		rFast := request("factory/" + base)
+		rFast.Payload = raw(map[string]any{
+			"model":        "factory/" + base,
+			"service_tier": "priority",
+			"messages":     []map[string]string{{"role": "user", "content": "hi"}},
+		})
+		pFast, e := s.prepare(rFast)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if pFast.M.ID != base+"-fast" {
+			t.Fatalf("expected %s-fast, got %s", base, pFast.M.ID)
+		}
+		var fastBody map[string]any
+		if err := json.Unmarshal(pFast.Body, &fastBody); err != nil {
+			t.Fatal(err)
+		}
+		if fastBody["model"] != base+"-fast" || fastBody["service_tier"] != "priority" {
+			t.Fatalf("unexpected fast payload for %s: model=%v service_tier=%v", base, fastBody["model"], fastBody["service_tier"])
+		}
+		if pFast.M.Pool() != "Standard" || pFast.M.Path() != "/api/llm/o/v1/responses" || pFast.Headers.Get("X-Api-Provider") != "openai" {
+			t.Fatalf("unexpected fast routing for %s: pool=%s path=%s provider=%s", base, pFast.M.Pool(), pFast.M.Path(), pFast.Headers.Get("X-Api-Provider"))
+		}
 	}
-	if pFast.M.ID != "gpt-6.2-astra-fast" {
-		t.Fatalf("expected gpt-6.2-astra-fast, got %s", pFast.M.ID)
+	base63, err := lookup("factory/gpt-6.3-astra")
+	if err != nil || base63.Name != "GPT-6.3 Astra" || base63.Context != 1050000 || base63.Output != 128000 || base63.Rate != 3.2 || !base63.Images {
+		t.Fatalf("unexpected gpt-6.3-astra catalog entry: %+v err=%v", base63, err)
+	}
+	fast63, err := lookup("factory/gpt-6.3-astra-fast")
+	if err != nil || fast63.Name != "GPT-6.3 Astra Fast Mode" || fast63.Context != 1050000 || fast63.Output != 128000 || fast63.Rate != 6.4 || !fast63.Images {
+		t.Fatalf("unexpected gpt-6.3-astra-fast catalog entry: %+v err=%v", fast63, err)
+	}
+	if catalog[len(catalog)-1].ID != "gpt-6.3-astra-fast" {
+		t.Fatalf("expected gpt-6.3-astra-fast at end of Fast block, got %s", catalog[len(catalog)-1].ID)
 	}
 }
 

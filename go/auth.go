@@ -29,6 +29,7 @@ type Credential struct {
 	AccessToken          string `json:"access_token,omitempty"`
 	RefreshToken         string `json:"refresh_token,omitempty"`
 	ExpiresAt            int64  `json:"expires_at,omitempty"`
+	LastRefresh          string `json:"last_refresh,omitempty"`
 	Email                string `json:"email,omitempty"`
 	UserID               string `json:"userid,omitempty"`
 	OrgID                string `json:"orgId,omitempty"`
@@ -87,7 +88,12 @@ func parseAuth(r pluginapi.AuthParseRequest) (pluginapi.AuthParseResponse, error
 		}
 	}
 	if c.AuthKind == "oauth" {
-		return pluginapi.AuthParseResponse{Handled: true, Auth: pluginapi.AuthData{Provider: "factory", ID: id, FileName: r.FileName, Label: label, Disabled: c.Disabled, StorageJSON: r.RawJSON, Attributes: map[string]string{"auth_kind": "oauth"}, Metadata: map[string]any{"type": "factory", "auth_kind": "oauth", "label": label, "email": c.Email, "userid": c.UserID, "orgId": c.OrgID, "expires_at": c.ExpiresAt, "refresh_interval_seconds": 300}}}, nil
+		meta := map[string]any{"type": "factory", "auth_kind": "oauth", "label": label, "email": c.Email, "userid": c.UserID, "orgId": c.OrgID, "expires_at": c.ExpiresAt, "refresh_interval_seconds": 300}
+		if c.LastRefresh != "" {
+			meta["last_refresh"] = c.LastRefresh
+		}
+		nextRefresh := time.Unix(c.ExpiresAt, 0).Add(-5 * time.Minute)
+		return pluginapi.AuthParseResponse{Handled: true, Auth: pluginapi.AuthData{Provider: "factory", ID: id, FileName: r.FileName, Label: label, Disabled: c.Disabled, StorageJSON: r.RawJSON, Attributes: map[string]string{"auth_kind": "oauth"}, Metadata: meta, NextRefreshAfter: nextRefresh}}, nil
 	}
 	return pluginapi.AuthParseResponse{Handled: true, Auth: pluginapi.AuthData{Provider: "factory", ID: id, FileName: r.FileName, Label: label, Disabled: c.Disabled, StorageJSON: r.RawJSON, Attributes: map[string]string{"auth_kind": "api_key"}, Metadata: map[string]any{"type": "factory", "label": label}}}, nil
 }

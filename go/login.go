@@ -98,6 +98,7 @@ func (s *Service) applyTokens(c Credential, t workOSTokens) (Credential, error) 
 	if c.ExpiresAt <= s.now().Unix() {
 		return c, fault("upstream_error", "factory: WorkOS returned no live token expiry", 502)
 	}
+	c.LastRefresh = s.now().UTC().Format(time.RFC3339)
 	if t.Organization != "" {
 		c.OrgID = t.Organization
 	} else if org := claimString(claims, "org_id"); org != "" {

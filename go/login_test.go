@@ -29,9 +29,24 @@ func TestOAuthFileNamesExpirationAndRefreshRefusal(t *testing.T) {
 		}
 		auth := &coreauth.Auth{Provider: a.Provider, Metadata: a.Metadata, Attributes: a.Attributes}
 		expiry, ok := auth.ExpirationTime()
-		if !ok || !expiry.Equal(now.Add(time.Hour)) || a.Metadata["auth_kind"] != "oauth" || a.Metadata["refresh_interval_seconds"] != 300 {
+		if !ok || !expiry.Equal(now.Add(time.Hour)) || a.Metadata["auth_kind"] != "oauth" || a.Metadata["refresh_interval_seconds"] != 300 || !a.NextRefreshAfter.Equal(now.Add(55*time.Minute)) {
 			t.Fatal("CPA v8.0.67 does not recognize OAuth expiration")
 		}
+		if _, hasLast := a.Metadata["last_refresh"]; hasLast {
+			t.Fatal("unset last_refresh should be omitted")
+		}
+	}
+	keyParsed, err := parseAuth(pluginapi.AuthParseRequest{RawJSON: raw(map[string]any{"type": "factory", "api_key": "fk-offline-key", "region": "us"}), FileName: "factory-user.json"})
+	if err != nil || !keyParsed.Handled {
+		t.Fatalf("API key parse failed: %v", err)
+	}
+	for _, k := range []string{"refresh_interval_seconds", "expires_at", "last_refresh"} {
+		if _, exists := keyParsed.Auth.Metadata[k]; exists {
+			t.Fatalf("API key credential must not expose OAuth refresh metadata %s", k)
+		}
+	}
+	if !keyParsed.Auth.NextRefreshAfter.IsZero() {
+		t.Fatal("API key credential must not set NextRefreshAfter")
 	}
 	for _, status := range []int{400, 401, 429, 503} {
 		s := loginService(t, func(string, http.Header, url.Values) (int, any) {
@@ -193,7 +208,7 @@ func TestDeviceLoginPendingSlowDownAndSuccess(t *testing.T) {
 		t.Fatal("missing OAuth organization")
 	}
 	meta := string(raw(r.Auth.Metadata))
-	if strings.Contains(meta, "refresh-offline") || strings.Contains(meta, "mock.") || strings.Contains(meta, "private-device") || r.Auth.Metadata["refresh_interval_seconds"] != 300 || r.Auth.Metadata["expires_at"] != c.ExpiresAt {
+	if strings.Contains(meta, "refresh-offline") || strings.Contains(meta, "mock.") || strings.Contains(meta, "private-device") || r.Auth.Metadata["refresh_interval_seconds"] != 300 || r.Auth.Metadata["expires_at"] != c.ExpiresAt || r.Auth.Metadata["last_refresh"] != now.UTC().Format(time.RFC3339) || r.Auth.NextRefreshAfter.IsZero() {
 		t.Fatal("incorrect refresh metadata")
 	}
 	again := pollOffline(t, s, started.State)
@@ -322,7 +337,7 @@ func TestRefreshRotationConcurrentStaleSnapshots(t *testing.T) {
 				return
 			}
 			got := out.(pluginapi.AuthRefreshResponse)
-			if got.Auth.Metadata["expires_at"] != now.Add(time.Hour).Unix() || got.Auth.Attributes["auth_kind"] != "oauth" || got.NextRefreshAfter.IsZero() {
+			if got.Auth.Metadata["expires_at"] != now.Add(time.Hour).Unix() || got.Auth.Metadata["refresh_interval_seconds"] != 300 || got.Auth.Metadata["last_refresh"] != now.UTC().Format(time.RFC3339) || got.Auth.Attributes["auth_kind"] != "oauth" || got.NextRefreshAfter.IsZero() {
 				t.Error("missing auto refresh metadata")
 			}
 		}()
