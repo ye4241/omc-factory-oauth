@@ -72,7 +72,7 @@ func (m Model) Pool() string {
 	case "anthropic", "openai", "xai", "google":
 		return "Standard"
 	}
-	if m.ID == "muse-spark-1.2" {
+	if strings.HasPrefix(m.ID, "muse-") {
 		return "Standard"
 	}
 	return "Core"

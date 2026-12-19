@@ -156,7 +156,7 @@ func TestFactoryPreambleEveryWire(t *testing.T) {
 }
 
 func TestCatalogEveryModelRoutesAndStripsPrefix(t *testing.T) {
-	if len(catalog) != 69 {
+	if len(catalog) != 74 {
 		t.Fatalf("catalog=%d", len(catalog))
 	}
 	published := models()
@@ -208,8 +208,10 @@ func TestCatalogEveryModelRoutesAndStripsPrefix(t *testing.T) {
 			}
 		})
 	}
-	if m, _ := lookup("muse-spark-1.2"); m.Pool() != "Standard" {
-		t.Fatal("Muse wrongly Core")
+	for _, id := range []string{"muse-spark-1.2", "muse-spark-open"} {
+		if m, err := lookup(id); err != nil || m.Pool() != "Standard" {
+			t.Fatalf("%s wrongly Core: %+v err=%v", id, m, err)
+		}
 	}
 	if _, e := lookup("factory/factory/glm-5.3"); e == nil {
 		t.Fatal("double prefix accepted")
@@ -664,30 +666,50 @@ func TestHostTranslatedPayloadAcceptedAndEmptyKeyRejected(t *testing.T) {
 
 func TestClientVersionAndGeminiNeonSampling(t *testing.T) {
 	s, _ := bridge(t, basicHandler(t, func(w http.ResponseWriter, r *http.Request) {}))
-	r := request("factory/gemini-4-neon")
-	r.Payload = raw(map[string]any{
-		"model":       "factory/gemini-4-neon",
+	for _, id := range []string{"gemini-4-neon", "gemini-4-argon", "gemini-4-carbon", "gemini-helium"} {
+		r := request("factory/" + id)
+		r.Payload = raw(map[string]any{
+			"model":       "factory/" + id,
+			"temperature": 0.7,
+			"top_p":       0.9,
+			"messages":    []map[string]string{{"role": "user", "content": "hi"}},
+		})
+		p, e := s.prepare(r)
+		if e != nil {
+			t.Fatalf("%s: %v", id, e)
+		}
+		if p.Headers.Get("X-Client-Version") != "1.24.0" || p.Headers.Get("User-Agent") != "factory-cli/1.24.0" {
+			t.Fatalf("unexpected client headers: version=%q ua=%q", p.Headers.Get("X-Client-Version"), p.Headers.Get("User-Agent"))
+		}
+		var body map[string]any
+		if err := json.Unmarshal(p.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if gc, ok := body["generationConfig"].(map[string]any); ok {
+			for _, k := range []string{"temperature", "topP", "topK", "top_p", "top_k"} {
+				if _, exists := gc[k]; exists {
+					t.Fatalf("%s must strip %s from generationConfig", id, k)
+				}
+			}
+		}
+	}
+	rHydrogen := request("factory/gemini-4-hydrogen")
+	rHydrogen.Payload = raw(map[string]any{
+		"model":       "factory/gemini-4-hydrogen",
 		"temperature": 0.7,
 		"top_p":       0.9,
 		"messages":    []map[string]string{{"role": "user", "content": "hi"}},
 	})
-	p, e := s.prepare(r)
+	pHydrogen, e := s.prepare(rHydrogen)
 	if e != nil {
 		t.Fatal(e)
 	}
-	if p.Headers.Get("X-Client-Version") != "1.24.0" || p.Headers.Get("User-Agent") != "factory-cli/1.24.0" {
-		t.Fatalf("unexpected client headers: version=%q ua=%q", p.Headers.Get("X-Client-Version"), p.Headers.Get("User-Agent"))
-	}
-	var body map[string]any
-	if err := json.Unmarshal(p.Body, &body); err != nil {
+	var hydrogenBody map[string]any
+	if err := json.Unmarshal(pHydrogen.Body, &hydrogenBody); err != nil {
 		t.Fatal(err)
 	}
-	if gc, ok := body["generationConfig"].(map[string]any); ok {
-		for _, k := range []string{"temperature", "topP", "topK", "top_p", "top_k"} {
-			if _, exists := gc[k]; exists {
-				t.Fatalf("gemini-4-neon must strip %s from generationConfig", k)
-			}
-		}
+	if gc, ok := hydrogenBody["generationConfig"].(map[string]any); !ok || gc["temperature"] != 0.7 {
+		t.Fatalf("gemini-4-hydrogen should preserve sampling parameters, got %+v", hydrogenBody["generationConfig"])
 	}
 
 	for _, base := range []string{"gpt-6.2-astra", "gpt-6.3-astra"} {
@@ -725,6 +747,32 @@ func TestClientVersionAndGeminiNeonSampling(t *testing.T) {
 	}
 	if catalog[len(catalog)-1].ID != "gpt-6.3-astra-fast" {
 		t.Fatalf("expected gpt-6.3-astra-fast at end of Fast block, got %s", catalog[len(catalog)-1].ID)
+	}
+	muse, err := lookup("factory/muse-spark-1.2")
+	if err != nil || !muse.Images || muse.Pool() != "Standard" {
+		t.Fatalf("unexpected muse-spark-1.2 catalog entry: %+v err=%v", muse, err)
+	}
+	for _, want := range []struct {
+		id       string
+		name     string
+		wire     string
+		upstream string
+		context  int64
+		output   int64
+		rate     float64
+		pool     string
+		path     string
+	}{
+		{"gemini-helium", "Gemini Helium", "gemini", "google", 1048576, 65536, 0.6, "Standard", "/api/llm/g/v1/generate"},
+		{"inkling-2-small", "Inkling 2 Small", "openai", "fireworks", 1040000, 32768, 0.12, "Core", "/api/llm/o/v1/chat/completions"},
+		{"mistral-5-flash", "Mistral 5 Flash", "openai", "mistral", 524288, 64000, 0.084, "Core", "/api/llm/o/v1/chat/completions"},
+		{"mistral-5-nano", "Mistral 5 Nano", "openai", "mistral", 524288, 64000, 0.042, "Core", "/api/llm/o/v1/chat/completions"},
+		{"glm-5.4", "GLM-5.4", "openai", "baseten", 1040000, 131072, 0.56, "Core", "/api/llm/o/v1/chat/completions"},
+	} {
+		got, err := lookup("factory/" + want.id)
+		if err != nil || got.Name != want.name || got.Wire != want.wire || got.Upstream != want.upstream || got.Context != want.context || got.Output != want.output || got.Rate != want.rate || !got.Images || got.Pool() != want.pool || got.Path() != want.path {
+			t.Fatalf("unexpected catalog entry for %s: got=%+v pool=%s path=%s err=%v", want.id, got, got.Pool(), got.Path(), err)
+		}
 	}
 }
 

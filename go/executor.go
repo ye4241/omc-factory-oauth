@@ -27,6 +27,15 @@ func translationFormat(wire string) tr.Format {
 	return tr.FromString(wire)
 }
 
+func omitsGeminiSamplingParams(modelID string) bool {
+	switch modelID {
+	case "gemini-4-neon", "gemini-4-argon", "gemini-4-carbon", "gemini-helium":
+		return true
+	default:
+		return false
+	}
+}
+
 type Request struct {
 	pluginapi.ExecutorRequest
 	Callback string `json:"host_callback_id"`
@@ -129,7 +138,7 @@ func (s *Service) prepare(r Request) (prepared, error) {
 	}
 	if m.Wire == "gemini" {
 		delete(obj, "stream")
-		if m.ID == "gemini-4-neon" {
+		if omitsGeminiSamplingParams(m.ID) {
 			if gc, ok := obj["generationConfig"].(map[string]any); ok {
 				for _, key := range []string{"temperature", "topP", "topK", "top_p", "top_k"} {
 					delete(gc, key)
