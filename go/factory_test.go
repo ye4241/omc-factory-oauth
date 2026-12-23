@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -156,7 +157,7 @@ func TestFactoryPreambleEveryWire(t *testing.T) {
 }
 
 func TestCatalogEveryModelRoutesAndStripsPrefix(t *testing.T) {
-	if len(catalog) != 74 {
+	if len(catalog) != 77 {
 		t.Fatalf("catalog=%d", len(catalog))
 	}
 	published := models()
@@ -759,19 +760,51 @@ func TestClientVersionAndGeminiNeonSampling(t *testing.T) {
 		upstream string
 		context  int64
 		output   int64
+		efforts  []string
 		rate     float64
 		pool     string
 		path     string
 	}{
-		{"gemini-helium", "Gemini Helium", "gemini", "google", 1048576, 65536, 0.6, "Standard", "/api/llm/g/v1/generate"},
-		{"inkling-2-small", "Inkling 2 Small", "openai", "fireworks", 1040000, 32768, 0.12, "Core", "/api/llm/o/v1/chat/completions"},
-		{"mistral-5-flash", "Mistral 5 Flash", "openai", "mistral", 524288, 64000, 0.084, "Core", "/api/llm/o/v1/chat/completions"},
-		{"mistral-5-nano", "Mistral 5 Nano", "openai", "mistral", 524288, 64000, 0.042, "Core", "/api/llm/o/v1/chat/completions"},
-		{"glm-5.4", "GLM-5.4", "openai", "baseten", 1040000, 131072, 0.56, "Core", "/api/llm/o/v1/chat/completions"},
+		{"gemini-helium", "Gemini Helium", "gemini", "google", 1048576, 65536, []string{"minimal", "low", "medium", "high", "xhigh"}, 0.6, "Standard", "/api/llm/g/v1/generate"},
+		{"inkling-2-small", "Inkling 2 Small", "openai", "fireworks", 1040000, 32768, []string{"minimal", "low", "medium", "high", "xhigh", "max"}, 0.12, "Core", "/api/llm/o/v1/chat/completions"},
+		{"mistral-5-flash", "Mistral 5 Flash", "openai", "mistral", 524288, 64000, []string{"low", "high", "max"}, 0.084, "Core", "/api/llm/o/v1/chat/completions"},
+		{"mistral-5-nano", "Mistral 5 Nano", "openai", "mistral", 524288, 64000, []string{"low", "high", "max"}, 0.042, "Core", "/api/llm/o/v1/chat/completions"},
+		{"glm-5.4", "GLM-5.4", "openai", "baseten", 1040000, 131072, []string{"low", "high", "max"}, 0.56, "Core", "/api/llm/o/v1/chat/completions"},
+		{"claude-opus-5-6", "Opus 5.6", "claude", "anthropic", 872000, 128000, []string{"low", "medium", "high", "xhigh", "max"}, 1.6, "Standard", "/api/llm/a/v1/messages"},
+		{"claude-sonnet-5-6", "Sonnet 5.6", "claude", "anthropic", 872000, 128000, []string{"low", "medium", "high", "xhigh", "max"}, 0.8, "Standard", "/api/llm/a/v1/messages"},
+		{"deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash 1214", "openai", "baseten", 1040000, 131072, []string{"none", "low", "high", "max"}, 0.1, "Core", "/api/llm/o/v1/chat/completions"},
 	} {
 		got, err := lookup("factory/" + want.id)
-		if err != nil || got.Name != want.name || got.Wire != want.wire || got.Upstream != want.upstream || got.Context != want.context || got.Output != want.output || got.Rate != want.rate || !got.Images || got.Pool() != want.pool || got.Path() != want.path {
+		if err != nil || got.Name != want.name || got.Wire != want.wire || got.Upstream != want.upstream || got.Context != want.context || got.Output != want.output || !slices.Equal(got.Efforts, want.efforts) || got.Rate != want.rate || !got.Images || got.Pool() != want.pool || got.Path() != want.path {
 			t.Fatalf("unexpected catalog entry for %s: got=%+v pool=%s path=%s err=%v", want.id, got, got.Pool(), got.Path(), err)
+		}
+	}
+	ids := make([]string, len(catalog))
+	for i, m := range catalog {
+		ids[i] = m.ID
+	}
+	glmIdx := slices.Index(ids, "glm-5.4")
+	wantOrder := []string{"claude-opus-5-6", "claude-sonnet-5-6", "deepseek-v4.1-flash-1214", "claude-opus-5-5-fast"}
+	if glmIdx < 0 || glmIdx+1+len(wantOrder) > len(ids) || !slices.Equal(ids[glmIdx+1:glmIdx+1+len(wantOrder)], wantOrder) {
+		t.Fatalf("expected new models between glm-5.4 and Fast Mode block, got order around glm-5.4: %v", ids)
+	}
+	for _, base := range []string{"claude-opus-5-6", "claude-sonnet-5-6"} {
+		rNoFast := request("factory/" + base)
+		rNoFast.Payload = raw(map[string]any{
+			"model":    "factory/" + base,
+			"speed":    "fast",
+			"messages": []map[string]string{{"role": "user", "content": "hi"}},
+		})
+		pNoFast, err := s.prepare(rNoFast)
+		if err != nil {
+			t.Fatalf("%s: %v", base, err)
+		}
+		var noFastBody map[string]any
+		if err := json.Unmarshal(pNoFast.Body, &noFastBody); err != nil {
+			t.Fatal(err)
+		}
+		if pNoFast.M.ID != base || noFastBody["model"] != base || pNoFast.Headers.Get("Anthropic-Beta") != "" {
+			t.Fatalf("%s must not redirect to Fast Mode: id=%s bodyModel=%v beta=%q", base, pNoFast.M.ID, noFastBody["model"], pNoFast.Headers.Get("Anthropic-Beta"))
 		}
 	}
 }

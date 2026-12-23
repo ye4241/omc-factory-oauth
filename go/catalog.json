@@ -977,6 +977,56 @@
     "rate": 0.56
   },
   {
+    "id": "claude-opus-5-6",
+    "name": "Opus 5.6",
+    "wire": "claude",
+    "upstream": "anthropic",
+    "context": 872000,
+    "output": 128000,
+    "efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "images": true,
+    "rate": 1.6
+  },
+  {
+    "id": "claude-sonnet-5-6",
+    "name": "Sonnet 5.6",
+    "wire": "claude",
+    "upstream": "anthropic",
+    "context": 872000,
+    "output": 128000,
+    "efforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "images": true,
+    "rate": 0.8
+  },
+  {
+    "id": "deepseek-v4.1-flash-1214",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "wire": "openai",
+    "upstream": "baseten",
+    "context": 1040000,
+    "output": 131072,
+    "efforts": [
+      "none",
+      "low",
+      "high",
+      "max"
+    ],
+    "images": true,
+    "rate": 0.1
+  },
+  {
     "id": "claude-opus-5-5-fast",
     "name": "Opus 5.5 Fast Mode",
     "wire": "claude",
