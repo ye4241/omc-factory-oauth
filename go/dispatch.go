@@ -12,7 +12,7 @@ import (
 
 const quotaTTL = time.Minute
 
-var pluginVersion = "0.1.70"
+var pluginVersion = "0.1.72"
 
 func registration() any {
 	return map[string]any{"schema_version": pluginabi.SchemaVersion, "metadata": pluginapi.Metadata{Name: pluginName, Version: pluginVersion, Author: "ye4241", GitHubRepository: "https://github.com/ye4241/omc-factory-oauth", Logo: pluginLogo, ConfigFields: []pluginapi.ConfigField{{Name: "model_prefix", Type: pluginapi.ConfigFieldTypeString, Default: defaultModelPrefix, Description: "Prefix prepended to published model IDs (default: factory/; set empty string to disable)"}, {Name: "allowed_hosts", Type: pluginapi.ConfigFieldTypeArray, Description: "Additional trusted LLM HTTPS hostnames (exact match; private IPs remain blocked)"}}}, "capabilities": map[string]any{"auth_provider": true, "model_provider": true, "executor": true, "executor_model_scope": "oauth", "executor_input_formats": []string{"openai"}, "executor_output_formats": []string{"openai"}, "scheduler": true, "quota_provider": true, "management_api": true}}
