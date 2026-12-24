@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plugin_id": "omc-factory-oauth",
-  "plugin_version": "0.1.75",
+  "plugin_version": "0.1.76",
   "i18n": {
     "description": {
       "zh": "为 Oh-My-CPA 与 CLIProxyAPI 提供 Factory API Key 和 WorkOS OAuth 登录、OpenAI 兼容对话、Standard/Core 分池调度及标准化额度展示。",
